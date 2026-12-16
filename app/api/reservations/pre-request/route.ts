@@ -145,7 +145,8 @@ export async function POST(request: Request) {
     .select(reservationSelect)
     .single();
   if (error && /guest_locale/i.test(error.message)) {
-    const { guest_locale: _ignored, ...legacyInsert } = reservationInsert;
+    const legacyInsert = { ...reservationInsert };
+    delete (legacyInsert as { guest_locale?: string }).guest_locale;
     const retry = await supabase
       .from("reservations")
       .insert({
