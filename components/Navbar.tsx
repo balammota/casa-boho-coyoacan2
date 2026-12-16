@@ -110,16 +110,6 @@ export function Navbar() {
           >
             {t("nav.bookTour")}
           </a>
-          <Link
-            href="/guest"
-            className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-              scrolled
-                ? "border border-[var(--dove-grey)]/70 text-[var(--charcoal)] hover:border-[var(--gold)]/50 hover:text-[var(--dark-gold)]"
-                : "border border-white/40 text-[var(--white)] hover:border-white/70 hover:text-[var(--ivory)]"
-            }`}
-          >
-            {t("footer.guestPortal")}
-          </Link>
           <div
             className="ml-1 flex items-center gap-0.5 border-l border-[var(--dove-grey)]/60 pl-2"
             role="group"
@@ -147,12 +137,6 @@ export function Navbar() {
           >
             {t("nav.bookTour")}
           </a>
-          <Link
-            href="/guest"
-            className="rounded-full border border-[var(--dove-grey)]/70 px-3 py-2 text-xs font-semibold text-[var(--charcoal)]"
-          >
-            {t("footer.guestPortal")}
-          </Link>
         </div>
 
         <button
@@ -184,10 +168,10 @@ export function Navbar() {
                 : "border border-white/30 bg-[var(--charcoal)]/50"
             }`}
           >
-            <div className="mb-4 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+            <div className="mb-4">
               <a
                 href="#book-tour"
-                className={`rounded-full px-4 py-2.5 text-center text-sm font-semibold text-[var(--white)] transition-all ${
+                className={`block rounded-full px-4 py-2.5 text-center text-sm font-semibold text-[var(--white)] transition-all ${
                   scrolled
                     ? "bg-[var(--gold)] hover:bg-[var(--dark-gold)]"
                     : "bg-[var(--gold)]/90 hover:bg-[var(--gold)]"
@@ -196,17 +180,6 @@ export function Navbar() {
               >
                 {t("nav.bookTour")}
               </a>
-              <Link
-                href="/guest"
-                className={`rounded-full px-4 py-2.5 text-center text-sm font-semibold transition-colors ${
-                  scrolled
-                    ? "border border-[var(--dove-grey)]/70 text-[var(--charcoal)] hover:border-[var(--gold)]/50 hover:text-[var(--dark-gold)]"
-                    : "border border-white/40 text-[var(--white)] hover:border-white/70 hover:text-[var(--ivory)]"
-                }`}
-                onClick={() => setOpen(false)}
-              >
-                {t("footer.guestPortal")}
-              </Link>
             </div>
             <ul className="flex flex-col gap-1">
               {navHrefs.map((href, i) => {

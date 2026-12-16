@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) {
-    return NextResponse.redirect(`${origin}/guest/login?error=config`);
+    return NextResponse.redirect(`${origin}/`);
   }
 
   if (code) {
@@ -28,9 +28,9 @@ export async function GET(request: Request) {
     });
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      return NextResponse.redirect(`${origin}/guest/dashboard`);
+      return NextResponse.redirect(`${origin}/`);
     }
   }
 
-  return NextResponse.redirect(`${origin}/guest/login?error=auth`);
+  return NextResponse.redirect(`${origin}/`);
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
+import { hostInboxEmail } from "@/lib/email/host-inbox";
 import { formatQuoteLineEnglish } from "@/lib/i18n/quote-format";
 import type { CurrencyCode } from "@/lib/i18n/types";
 import {
@@ -70,9 +71,9 @@ function formatMoneyEmail(amount: number, currency: CurrencyCode): string {
 export async function POST(req: Request) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.RESEND_FROM_EMAIL?.trim();
-  const to = process.env.BOOKING_INBOX_EMAIL?.trim();
+  const to = hostInboxEmail();
 
-  if (!apiKey || !from || !to) {
+  if (!apiKey || !from) {
     return NextResponse.json(
       { error: "Email service is not configured.", code: "not_configured" },
       { status: 503 }

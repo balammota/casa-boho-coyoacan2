@@ -2,7 +2,12 @@
 -- Borrar reservaciones + datos relacionados + usuarios de Auth (huéspedes)
 -- =============================================================================
 -- Qué hace:
---   1) Vacía archivos del bucket Storage `guest-documents`.
+--   1) Storage: Supabase ya NO permite DELETE directo en storage.objects (error
+--      42501 / storage.protect_delete). Vacía el bucket ANTES con una de estas
+--      opciones:
+--        · Dashboard → Storage → bucket `guest-documents` → borrar objetos, o
+--        · Desde la raíz del repo: ver `supabase/scripts/clear-guest-documents-bucket.mjs`
+--          (requiere SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY).
 --   2) Borra todas las filas de `public.reservations` (CASCADE elimina en una
 --      sola operación: contracts, payments, deposits, guest_reservation_documents).
 --   3) Borra en `auth.users` a quienes NO estén en `public.admin_allowlist`
@@ -21,10 +26,10 @@
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
--- 1) Storage: quitar objetos del bucket de documentos de huéspedes
+-- 1) Storage: NO uses DELETE en storage.objects (bloqueado por Supabase).
+--    Vacía `guest-documents` con el Dashboard o con:
+--    node supabase/scripts/clear-guest-documents-bucket.mjs
 -- -----------------------------------------------------------------------------
-DELETE FROM storage.objects
-WHERE bucket_id = 'guest-documents';
 
 -- -----------------------------------------------------------------------------
 -- 2) Reservaciones (CASCADE a hijas del booking)
@@ -48,5 +53,4 @@ WHERE NOT EXISTS (
 -- Dashboard y reinsertes su email en admin_allowlist. NO uses en producción.
 --
 -- -- DELETE FROM public.reservations;  -- si no corriste el bloque de arriba
--- -- DELETE FROM storage.objects WHERE bucket_id = 'guest-documents';
 -- DELETE FROM auth.users;

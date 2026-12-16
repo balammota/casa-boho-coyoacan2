@@ -9,6 +9,13 @@ const nextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      { source: "/guest", destination: "/", permanent: false },
+      { source: "/guest/:path*", destination: "/", permanent: false },
+      { source: "/auth/guest-callback", destination: "/", permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;

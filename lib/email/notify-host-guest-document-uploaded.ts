@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { hostInboxEmail } from "@/lib/email/host-inbox";
 
 function escapeHtml(s: string): string {
   return s
@@ -34,8 +35,8 @@ export async function notifyHostGuestDocumentUploaded(args: {
 }): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.RESEND_FROM_EMAIL?.trim();
-  const to = process.env.BOOKING_INBOX_EMAIL?.trim();
-  if (!apiKey || !from || !to) {
+  const to = hostInboxEmail();
+  if (!apiKey || !from) {
     return;
   }
 

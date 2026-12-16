@@ -59,6 +59,7 @@ type ReservationAdminRow = {
   contract_accepted_at: string | null;
   created_at: string;
   guest_document_count?: number;
+  notes?: string | null;
 };
 
 function dateToLocalYmd(d: Date): string {
@@ -431,14 +432,14 @@ export function AdminDashboard() {
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setReservationMsg(json.error ?? "No se pudo confirmar la estancia.");
+        setReservationMsg(json.error ?? "No se pudo aprobar la solicitud.");
         return;
       }
       await loadReservations();
       await loadAll();
       notifyBookingDataChanged();
     } catch {
-      setReservationMsg("Error de red al confirmar la estancia.");
+      setReservationMsg("Error de red al aprobar la solicitud.");
     }
   };
 
@@ -750,9 +751,9 @@ export function AdminDashboard() {
             className="rounded-lg border border-[var(--dove-grey)] bg-[var(--white)] px-3 py-2 text-sm"
           >
             <option value="">Todos los estados</option>
-            <option value="draft">Draft</option>
-            <option value="pending_payment">Reserva: pago pendiente (sin estancia confirmada)</option>
-            <option value="confirmed">Estancia confirmada</option>
+            <option value="draft">Solicitud pendiente</option>
+            <option value="pending_payment">Pago pendiente</option>
+            <option value="confirmed">Aprobada / estancia confirmada</option>
             <option value="cancelled">Cancelada</option>
             <option value="completed">Completada</option>
           </select>
@@ -796,8 +797,13 @@ export function AdminDashboard() {
                   Total: {r.currency} {Number(r.total_amount).toLocaleString("en-US")} ·
                   Depósito: {r.currency} {Number(r.deposit_amount).toLocaleString("en-US")}
                 </p>
+                {r.notes?.trim() ? (
+                  <p className="mt-2 whitespace-pre-wrap rounded-xl bg-[var(--ivory)]/70 px-3 py-2 text-sm text-[var(--charcoal)]/80">
+                    Mensaje: {r.notes}
+                  </p>
+                ) : null}
                 <p className="mt-1 text-xs text-[var(--charcoal)]/60">
-                  Estancia: {r.booking_status} · Pago: {r.payment_status}
+                  Estancia: {r.booking_status === "draft" ? "solicitud pendiente" : r.booking_status} · Pago: {r.payment_status}
                   {" · "}
                   <a href={`/admin/reservations/${r.id}#documentos-huesped`} className="underline">
                     Documentos: {r.guest_document_count ?? 0}
@@ -821,7 +827,7 @@ export function AdminDashboard() {
                       onClick={() => void confirmStay(r.id)}
                       className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
                     >
-                      Confirmar estancia
+                      Aprobar solicitud
                     </button>
                   ) : null}
                   {r.booking_status === "confirmed" &&

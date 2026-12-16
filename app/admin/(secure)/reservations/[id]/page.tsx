@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { AdminReservationActions } from "@/components/admin/AdminReservationActions";
 import { requireAdminUser } from "@/lib/auth/admin-guard";
 import { guestDocumentCategoryLabelEs } from "@/lib/guest/document-category-labels";
+import { stripGuestLocaleNotes } from "@/lib/reservations/guest-locale";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 const BUCKET = "guest-documents";
@@ -43,6 +45,7 @@ export default async function AdminReservationDetailPage({
     .eq("id", params.id)
     .single();
   if (error || !reservation) return notFound();
+  const visibleNotes = stripGuestLocaleNotes(reservation.notes);
 
   type DocRow = {
     id: string;
@@ -104,7 +107,13 @@ export default async function AdminReservationDetailPage({
         {reservation.public_id}
       </h1>
       <div className="mt-6 rounded-2xl border border-[var(--dove-grey)]/70 bg-white p-5 text-sm text-[var(--charcoal)]/85">
-        <p>Entrada: {reservation.check_in}</p>
+        <p>Nombre: {reservation.guest_name}</p>
+        <p>Correo: {reservation.guest_email}</p>
+        <p>Teléfono: {reservation.guest_phone}</p>
+        {visibleNotes ? (
+          <p className="mt-3 whitespace-pre-wrap">Mensaje: {visibleNotes}</p>
+        ) : null}
+        <p className="mt-3">Entrada: {reservation.check_in}</p>
         <p>Salida: {reservation.check_out}</p>
         <p>
           Total: {reservation.currency}{" "}
@@ -121,13 +130,19 @@ export default async function AdminReservationDetailPage({
         <p>Tipo de estancia: {reservation.stay_type}</p>
         <p>Contrato: {reservation.contract_type}</p>
         <p>Estado del pago: {reservation.payment_status}</p>
-        <p>Estado de la reserva: {reservation.booking_status}</p>
+        <p>Estado de la reserva: {reservation.booking_status === "draft" ? "solicitud pendiente" : reservation.booking_status}</p>
         <p className="mt-3">
           <a href="#encuesta-satisfaccion" className="text-[var(--gold)] underline">
             Ver respuestas de encuesta de satisfacción
           </a>
         </p>
       </div>
+
+      <AdminReservationActions
+        reservationId={reservation.id}
+        bookingStatus={reservation.booking_status}
+        paymentStatus={reservation.payment_status}
+      />
 
       <section
         id="documentos-huesped"

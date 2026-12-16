@@ -1,8 +1,10 @@
 import { differenceInCalendarDays } from "date-fns";
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
 import { z } from "zod";
+import { sendGuestInquiryReceivedEmail } from "@/lib/email/guest-inquiry-received";
+import { notifyHostNewInquiry } from "@/lib/email/host-inquiry-notify";
 import { calculateStayPrice, type StayRates } from "@/lib/pricing";
+import { encodeGuestLocaleNotes } from "@/lib/reservations/guest-locale";
 import { classifyStay } from "@/lib/reservations/types";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { assertSameOrigin, getClientIp } from "@/lib/security/request-guards";
@@ -45,227 +47,6 @@ function mkPublicId() {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const rnd = Math.random().toString(36).slice(2, 8).toUpperCase();
   return `RSV-${y}${m}-${rnd}`;
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-async function sendGuestPortalEmail(args: {
-  requestUrl: string;
-  reservationId: string;
-  guestName: string;
-  guestEmail: string;
-  guestPhone: string;
-  language: "es" | "en";
-  existingAccount: boolean;
-}) {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.RESEND_FROM_EMAIL?.trim();
-  if (!apiKey || !from) return;
-
-  const origin = new URL(args.requestUrl).origin;
-  const signUpUrl = new URL("/guest/register", origin);
-  signUpUrl.searchParams.set("reservation", args.reservationId);
-  signUpUrl.searchParams.set("name", args.guestName);
-  signUpUrl.searchParams.set("email", args.guestEmail);
-  signUpUrl.searchParams.set("phone", args.guestPhone);
-  signUpUrl.searchParams.set("lang", args.language);
-
-  const signInUrl = new URL("/guest/login", origin);
-  signInUrl.searchParams.set("reservation", args.reservationId);
-  signInUrl.searchParams.set("lang", args.language);
-
-  const resend = new Resend(apiKey);
-  const isEs = args.language === "es";
-  const subject =
-    args.existingAccount && isEs
-      ? "Inicia sesion para continuar tu reservacion - Casa Boho Coyoacan"
-      : args.existingAccount && !isEs
-        ? "Sign in to continue your reservation - Casa Boho Coyoacan"
-        : isEs
-          ? "Completa tu registro - Casa Boho Coyoacan"
-          : "Complete your sign up - Casa Boho Coyoacan";
-  const text =
-    args.existingAccount && isEs
-      ? [
-          `Hola ${args.guestName},`,
-          "",
-          "Recibimos tu solicitud. Detectamos que ya tienes cuenta, asi que continua iniciando sesion aqui:",
-          signInUrl.toString(),
-          "",
-          "Equipo Casa Boho Coyoacan",
-        ].join("\n")
-      : args.existingAccount && !isEs
-        ? [
-            `Hi ${args.guestName},`,
-            "",
-            "We received your request. We found your account, so please continue by signing in here:",
-            signInUrl.toString(),
-            "",
-            "Casa Boho Coyoacan team",
-          ].join("\n")
-        : isEs
-          ? [
-              `Hola ${args.guestName},`,
-              "",
-              "Recibimos tu solicitud. Para continuar con tu reservacion, crea tu cuenta con este enlace:",
-              signUpUrl.toString(),
-              "",
-              "Tu nombre, telefono y email ya vienen precargados; solo te pediremos definir tu contrasena.",
-              "",
-              "Si ya tienes cuenta, inicia sesion aqui:",
-              signInUrl.toString(),
-              "",
-              "Equipo Casa Boho Coyoacan",
-            ].join("\n")
-          : [
-              `Hi ${args.guestName},`,
-              "",
-              "We received your request. To continue your reservation, create your account here:",
-              signUpUrl.toString(),
-              "",
-              "Your name, phone, and email are pre-filled, so you only need to set your password.",
-              "",
-              "If you already have an account, sign in here:",
-              signInUrl.toString(),
-              "",
-              "Casa Boho Coyoacan team",
-            ].join("\n");
-  const html =
-    args.existingAccount && isEs
-      ? `
-    <h2>Casa Boho Coyoacan</h2>
-    <p>Hola ${escapeHtml(args.guestName)},</p>
-    <p>Recibimos tu solicitud. Detectamos que ya tienes cuenta, asi que continua iniciando sesion aqui:</p>
-    <p><a href="${escapeHtml(signInUrl.toString())}">Iniciar sesion</a></p>
-  `.trim()
-      : args.existingAccount && !isEs
-        ? `
-    <h2>Casa Boho Coyoacan</h2>
-    <p>Hi ${escapeHtml(args.guestName)},</p>
-    <p>We received your request. We found your account, so please continue by signing in here:</p>
-    <p><a href="${escapeHtml(signInUrl.toString())}">Sign in</a></p>
-  `.trim()
-        : isEs
-          ? `
-    <h2>Casa Boho Coyoacan</h2>
-    <p>Hola ${escapeHtml(args.guestName)},</p>
-    <p>Recibimos tu solicitud. Para continuar con tu reservacion, crea tu cuenta con este enlace:</p>
-    <p><a href="${escapeHtml(signUpUrl.toString())}">Crear cuenta y continuar</a></p>
-    <p>Tu nombre, telefono y email ya vienen precargados; solo te pediremos definir tu contrasena.</p>
-    <p>Si ya tienes cuenta: <a href="${escapeHtml(signInUrl.toString())}">Iniciar sesion</a></p>
-  `.trim()
-          : `
-    <h2>Casa Boho Coyoacan</h2>
-    <p>Hi ${escapeHtml(args.guestName)},</p>
-    <p>We received your request. To continue your reservation, create your account here:</p>
-    <p><a href="${escapeHtml(signUpUrl.toString())}">Create account and continue</a></p>
-    <p>Your name, phone, and email are pre-filled, so you only need to set your password.</p>
-    <p>If you already have an account: <a href="${escapeHtml(signInUrl.toString())}">Sign in</a></p>
-  `.trim();
-
-  await resend.emails.send({
-    from,
-    to: [args.guestEmail],
-    subject,
-    text,
-    html,
-  });
-}
-
-async function sendHostInquiryEmail(args: {
-  requestUrl: string;
-  reservationId: string;
-  guestName: string;
-  guestEmail: string;
-  guestPhone: string;
-  message: string;
-  checkIn: string;
-  checkOut: string;
-  nights: number;
-  guests: number;
-  currency: "MXN" | "USD";
-  total: number;
-  publicId: string;
-}) {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.RESEND_FROM_EMAIL?.trim();
-  const to = process.env.BOOKING_INBOX_EMAIL?.trim();
-  if (!apiKey || !from || !to) return;
-
-  const fmt = new Intl.NumberFormat(args.currency === "USD" ? "en-US" : "es-MX", {
-    style: "currency",
-    currency: args.currency,
-    maximumFractionDigits: 0,
-  });
-  const total = fmt.format(args.total);
-  const msg = args.message.trim();
-  const resend = new Resend(apiKey);
-  const adminLink = `${new URL(args.requestUrl).origin}/admin/reservations/${args.reservationId}`;
-
-  const text = [
-    "Nueva solicitud inicial (inquiry) — Casa Boho Coyoacan",
-    "",
-    `Codigo: ${args.publicId}`,
-    `Nombre: ${args.guestName}`,
-    `Email: ${args.guestEmail}`,
-    `Telefono: ${args.guestPhone}`,
-    ...(msg ? ["", "Mensaje:", msg] : []),
-    "",
-    "---",
-    `Check-in: ${args.checkIn}`,
-    `Check-out: ${args.checkOut}`,
-    `Noches: ${args.nights}`,
-    `Huespedes: ${args.guests}`,
-    `Total estimado: ${total} (${args.currency})`,
-    "",
-    `Ver solicitud en admin: ${adminLink}`,
-    "",
-    `Responde a este correo para contactar a ${args.guestEmail}.`,
-  ].join("\n");
-
-  const html = `
-    <h2>Casa Boho Coyoacan</h2>
-    <p><strong>Nueva solicitud inicial (inquiry)</strong></p>
-    <p>
-      <strong>Codigo:</strong> ${escapeHtml(args.publicId)}<br/>
-      <strong>Nombre:</strong> ${escapeHtml(args.guestName)}<br/>
-      <strong>Email:</strong> <a href="mailto:${escapeHtml(args.guestEmail)}">${escapeHtml(args.guestEmail)}</a><br/>
-      <strong>Telefono:</strong> ${escapeHtml(args.guestPhone)}
-    </p>
-    ${
-      msg
-        ? `<p><strong>Mensaje:</strong><br/>${escapeHtml(msg).replace(/\n/g, "<br/>")}</p>`
-        : ""
-    }
-    <hr style="border:none;border-top:1px solid #eae0e0" />
-    <p>
-      <strong>Check-in:</strong> ${escapeHtml(args.checkIn)}<br/>
-      <strong>Check-out:</strong> ${escapeHtml(args.checkOut)}<br/>
-      <strong>Noches:</strong> ${args.nights}<br/>
-      <strong>Huespedes:</strong> ${args.guests}<br/>
-      <strong>Total estimado:</strong> ${escapeHtml(total)} (${args.currency})
-    </p>
-    <p style="margin-top: 18px;">
-      <a href="${escapeHtml(adminLink)}" style="display:inline-block;background:#363636;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:999px;font-weight:600;">
-        Ver solicitud en Admin
-      </a>
-    </p>
-  `.trim();
-
-  await resend.emails.send({
-    from,
-    to: [to],
-    replyTo: args.guestEmail,
-    subject: `Inquiry nueva — ${args.guestName} — ${args.publicId}`,
-    text,
-    html,
-  });
 }
 
 export async function POST(request: Request) {
@@ -334,87 +115,87 @@ export async function POST(request: Request) {
   const quote = calculateStayPrice(checkInDate, checkOutDate, rates);
   const { stayType, contractType } = classifyStay(quote.nights);
   const depositAmount = stayType === "long_stay" ? rates.month : 0;
+  const guestLocale = body.locale === "en" ? "en" : "es";
+  const reservationInsert = {
+    public_id: mkPublicId(),
+    guest_name: body.name,
+    guest_email: body.email,
+    guest_phone: body.phone,
+    check_in: body.checkIn,
+    check_out: body.checkOut,
+    nights: quote.nights,
+    guests: body.guests,
+    currency: body.currency,
+    total_amount: quote.total,
+    cleaning_fee: 0,
+    stay_type: stayType,
+    contract_type: contractType,
+    booking_status: "draft",
+    payment_status: "draft",
+    deposit_amount: depositAmount,
+    notes: body.message || null,
+    guest_locale: guestLocale,
+  };
+  const reservationSelect =
+    "id, public_id, stay_type, contract_type, payment_status, deposit_amount, total_amount, currency, check_in, check_out, booking_status";
 
-  const { data: reservation, error } = await supabase
+  let { data: reservation, error } = await supabase
     .from("reservations")
-    .insert({
-      public_id: mkPublicId(),
-      guest_name: body.name,
-      guest_email: body.email,
-      guest_phone: body.phone,
-      check_in: body.checkIn,
-      check_out: body.checkOut,
-      nights: quote.nights,
-      guests: body.guests,
-      currency: body.currency,
-      total_amount: quote.total,
-      cleaning_fee: 0,
-      stay_type: stayType,
-      contract_type: contractType,
-      booking_status: "draft",
-      payment_status: "draft",
-      deposit_amount: depositAmount,
-      notes: body.message || null,
-    })
-    .select(
-      "id, public_id, stay_type, contract_type, payment_status, deposit_amount, total_amount, currency, check_in, check_out, booking_status"
-    )
+    .insert(reservationInsert)
+    .select(reservationSelect)
     .single();
+  if (error && /guest_locale/i.test(error.message)) {
+    const { guest_locale: _ignored, ...legacyInsert } = reservationInsert;
+    const retry = await supabase
+      .from("reservations")
+      .insert({
+        ...legacyInsert,
+        notes: encodeGuestLocaleNotes(guestLocale, body.message || null),
+      })
+      .select(reservationSelect)
+      .single();
+    reservation = retry.data;
+    error = retry.error;
+  }
   if (error || !reservation) {
     return NextResponse.json({ error: "Could not create pre-request." }, { status: 502 });
   }
 
   try {
-    const { data: existingUser, error: existingUserError } = await supabase
-      .from("users")
-      .select("id")
-      .ilike("email", body.email)
-      .limit(1)
-      .maybeSingle();
-    if (existingUserError) {
-      console.error(
-        "[reservations/pre-request] existing user check error:",
-        existingUserError
-      );
-    }
-    const language: "es" | "en" =
-      body.locale === "es" || body.locale === "en"
-        ? body.locale
-        : body.currency === "USD"
-          ? "en"
-          : "es";
-    await sendGuestPortalEmail({
-      requestUrl: request.url,
-      reservationId: reservation.id,
+    await sendGuestInquiryReceivedEmail({
       guestName: body.name,
       guestEmail: body.email,
-      guestPhone: body.phone,
-      language,
-      existingAccount: Boolean(existingUser?.id),
-    });
-  } catch (emailErr) {
-    console.error("[reservations/pre-request] guest email error:", emailErr);
-  }
-
-  try {
-    await sendHostInquiryEmail({
-      requestUrl: request.url,
-      reservationId: reservation.id,
-      guestName: body.name,
-      guestEmail: body.email,
-      guestPhone: body.phone,
-      message: body.message,
+      publicId: reservation.public_id,
       checkIn: body.checkIn,
       checkOut: body.checkOut,
       nights: quote.nights,
       guests: body.guests,
       currency: body.currency,
-      total: quote.total,
-      publicId: reservation.public_id,
+      totalAmount: quote.total,
+      depositAmount,
+      stayType,
+      locale: guestLocale,
     });
   } catch (emailErr) {
-    console.error("[reservations/pre-request] host inbox email error:", emailErr);
+    console.error("[reservations/pre-request] guest email error:", emailErr);
   }
+
+  await notifyHostNewInquiry({
+    requestUrl: request.url,
+    reservationId: reservation.id,
+    guestName: body.name,
+    guestEmail: body.email,
+    guestPhone: body.phone,
+    message: body.message,
+    checkIn: body.checkIn,
+    checkOut: body.checkOut,
+    nights: quote.nights,
+    guests: body.guests,
+    currency: body.currency,
+    total: quote.total,
+    publicId: reservation.public_id,
+    stayType,
+  });
 
   return NextResponse.json({ ok: true, reservation });
 }

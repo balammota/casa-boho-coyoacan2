@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, ChevronUp, Minus, Plus } from "lucide-react";
 import { DayPicker, type DateRange } from "react-day-picker";
@@ -61,7 +60,6 @@ export function BookTour() {
     "idle" | "sending" | "success" | "error"
   >("idle");
   const [sendErrorMsg, setSendErrorMsg] = useState<string | null>(null);
-  const [preRequestId, setPreRequestId] = useState<string | null>(null);
   const [honeypot, setHoneypot] = useState("");
 
   const contactComplete =
@@ -175,7 +173,6 @@ export function BookTour() {
         code?: string;
       };
       if (res.ok && json.ok) {
-        setPreRequestId(typeof json.reservation?.id === "string" ? json.reservation.id : null);
         setSendState("success");
         return;
       }
@@ -557,22 +554,7 @@ export function BookTour() {
                         className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-900"
                         role="status"
                       >
-                        {t("bookTour.successMsg")}{" "}
-                        <span className="block pt-1">
-                          <Link
-                            href={`/guest/login${preRequestId ? `?reservation=${encodeURIComponent(preRequestId)}` : ""}`}
-                            className="underline"
-                          >
-                            Continue in Guest Panel (Login)
-                          </Link>{" "}
-                          ·{" "}
-                          <Link
-                            href={`/guest/register${preRequestId ? `?reservation=${encodeURIComponent(preRequestId)}` : ""}`}
-                            className="underline"
-                          >
-                            Create account
-                          </Link>
-                        </span>
+                        {t("bookTour.successMsg")}
                       </p>
                     )}
                     {sendErrorMsg && (

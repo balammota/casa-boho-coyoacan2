@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "wipe-guest-documents-storage": "node supabase/scripts/clear-guest-documents-bucket.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.0",

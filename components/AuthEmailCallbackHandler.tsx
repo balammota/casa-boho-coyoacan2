@@ -24,13 +24,8 @@ export function AuthEmailCallbackHandler() {
     if (!supabase) return;
 
     void (async () => {
-      const { error } = await supabase.auth.exchangeCodeForSession(code);
-      if (!error) {
-        router.replace("/guest/dashboard");
-        router.refresh();
-        return;
-      }
-      router.replace("/guest/login?error=auth");
+      await supabase.auth.exchangeCodeForSession(code);
+      router.replace("/");
       router.refresh();
     })();
   }, [pathname, router, searchParams]);

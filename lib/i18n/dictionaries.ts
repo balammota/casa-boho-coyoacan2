@@ -183,7 +183,8 @@ export const en: MessageTree = {
     sendRequest: "Send request",
     sending: "Sending…",
     sent: "Request sent",
-    successMsg: "Thanks — we received your request. We'll reply soon.",
+    successMsg:
+      "Thanks — we received your request. Check your email: we sent the stay details, and the host will contact you.",
     mailtoFallback: "Open in email app instead",
     emailNotConfigured:
       "Email is not configured on the server yet. Use “Open in email app” below.",
@@ -637,7 +638,8 @@ export const es: MessageTree = {
     sendRequest: "Enviar solicitud",
     sending: "Enviando…",
     sent: "Solicitud enviada",
-    successMsg: "Listo — recibimos tu solicitud. Te responderemos pronto.",
+    successMsg:
+      "Listo — recibimos tu solicitud. Revisa tu correo: te enviamos los detalles de la estancia y el anfitrión se pondrá en contacto contigo.",
     mailtoFallback: "Abrir en la app de correo",
     emailNotConfigured:
       "El envío por correo no está configurado en el servidor. Usa “Abrir en la app de correo”.",

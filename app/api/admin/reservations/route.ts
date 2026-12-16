@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { requireAdminUser } from "@/lib/auth/admin-guard";
 import { sendGuestReservationNotify } from "@/lib/email/guest-reservation-notify";
+import {
+  resolveReservationGuestLocale,
+  stripGuestLocaleNotes,
+} from "@/lib/reservations/guest-locale";
 import { assertSameOrigin } from "@/lib/security/request-guards";
 import {
   removeReservationHoldBlock,
@@ -23,6 +27,11 @@ type ReservationRow = {
   notes: string | null;
   check_in: string;
   check_out: string;
+  nights: number;
+  guests: number;
+  stay_type: string;
+  deposit_amount: number;
+  guest_locale?: string | null;
 };
 
 function appendAdminCancellationNote(existing: string | null, message: string): string {
@@ -77,8 +86,9 @@ export async function GET(request: Request) {
     }
   }
 
-  const withCounts = reservations.map((r: { id: string }) => ({
+  const withCounts = reservations.map((r: { id: string; notes?: string | null }) => ({
     ...r,
+    notes: stripGuestLocaleNotes(r.notes),
     guest_document_count: countMap.get(r.id) ?? 0,
   }));
 
@@ -119,20 +129,38 @@ export async function PATCH(request: Request) {
   }
 
   const supabase = createAdminSupabaseClient();
-  const { data: reservation, error: fetchErr } = await supabase
+  const reservationSelect =
+    "id, booking_status, payment_status, total_amount, guest_name, guest_email, public_id, currency, notes, check_in, check_out, nights, guests, stay_type, deposit_amount, guest_locale";
+  const fetched = await supabase
     .from("reservations")
-    .select(
-      "id, booking_status, payment_status, total_amount, guest_name, guest_email, public_id, currency, notes, check_in, check_out"
-    )
+    .select(reservationSelect)
     .eq("id", reservationId)
     .single();
+  let reservation: ReservationRow | null = fetched.data as ReservationRow | null;
+  let fetchErr = fetched.error;
+  if (fetchErr && /guest_locale/i.test(fetchErr.message)) {
+    const retry = await supabase
+      .from("reservations")
+      .select(
+        "id, booking_status, payment_status, total_amount, guest_name, guest_email, public_id, currency, notes, check_in, check_out, nights, guests, stay_type, deposit_amount"
+      )
+      .eq("id", reservationId)
+      .single();
+    reservation = retry.data as ReservationRow | null;
+    fetchErr = retry.error;
+  }
 
   if (fetchErr || !reservation) {
     return NextResponse.json({ error: "Reservation not found." }, { status: 404 });
   }
 
-  const row = reservation as ReservationRow;
+  const row = reservation;
   const currency: "MXN" | "USD" = row.currency === "USD" ? "USD" : "MXN";
+  const guestLocale = resolveReservationGuestLocale({
+    stored: row.guest_locale,
+    notes: row.notes,
+    currency,
+  });
   const now = new Date().toISOString();
 
   if (action === "confirm_stay") {
@@ -173,6 +201,14 @@ export async function PATCH(request: Request) {
       publicId: row.public_id,
       reservationId,
       currency,
+      checkIn: String(row.check_in ?? ""),
+      checkOut: String(row.check_out ?? ""),
+      nights: Number(row.nights ?? 0),
+      guests: Number(row.guests ?? 0),
+      totalAmount: Number(row.total_amount ?? 0),
+      depositAmount: Number(row.deposit_amount ?? 0),
+      stayType: row.stay_type === "long_stay" ? "long_stay" : "short_stay",
+      locale: guestLocale,
     });
 
     return NextResponse.json({ ok: true });
@@ -247,6 +283,7 @@ export async function PATCH(request: Request) {
       publicId: row.public_id,
       reservationId,
       currency,
+      locale: guestLocale,
     });
 
     return NextResponse.json({ ok: true });
@@ -317,6 +354,7 @@ export async function PATCH(request: Request) {
       publicId: row.public_id,
       reservationId,
       currency,
+      locale: guestLocale,
       cancellationMessage,
     });
 
@@ -373,6 +411,7 @@ export async function PATCH(request: Request) {
       publicId: row.public_id,
       reservationId,
       currency,
+      locale: guestLocale,
     });
   }
 

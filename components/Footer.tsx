@@ -3,9 +3,6 @@
 import Link from "next/link";
 import { useI18n } from "@/components/providers/LanguageProvider";
 
-const showGuestPortal =
-  process.env.NEXT_PUBLIC_ENABLE_GUEST_PORTAL === "true";
-
 export function Footer() {
   const { t } = useI18n();
 
@@ -29,14 +26,6 @@ export function Footer() {
           >
             {t("footer.hostAdmin")}
           </Link>
-          {showGuestPortal ? (
-            <Link
-              href="/guest"
-              className="transition-colors hover:text-[var(--gold)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold)]"
-            >
-              {t("footer.guestPortal")}
-            </Link>
-          ) : null}
         </nav>
 
         <p className="text-sm text-[var(--white)]/55">
